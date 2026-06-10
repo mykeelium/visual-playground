@@ -22,10 +22,14 @@ type Plotter interface {
 }
 
 type PixelScreen struct {
-	win    *opengl.Window
-	lastT  time.Time
-	dt     float64
-	canvas *opengl.Canvas
+	win        *opengl.Window
+	lastT      time.Time
+	dt         float64
+	canvas     *opengl.Canvas
+	currentMesh MeshID
+	meshRegistry *MeshRegistry
+	msgChan    chan any
+	buttonRect image.Rectangle
 }
 
 func NewPixelScreen(cfg opengl.WindowConfig) *PixelScreen {
@@ -47,6 +51,20 @@ func (s *PixelScreen) DT() float64 {
 	s.dt = now.Sub(s.lastT).Seconds()
 	s.lastT = now
 	return s.dt
+}
+
+func (s *PixelScreen) SetMeshMode(id MeshID, mode DrawMode) {
+	if mesh, exists := s.meshRegistry.meshes[id]; exists {
+		mesh.Mode = mode
+		s.meshRegistry.meshes[id] = mesh
+		// Notify state machine of change
+		s.msgChan <- struct{}{}
+		// Update button position and appearance
+		s.buttonRect = image.Rect(10, 10, 150, 40)
+		s.buttonColor = color.RGBA{0x80, 0x80, 0x80, 0xff} // Gray
+		// Add hover effect
+		s.buttonHover = false
+	}
 }
 
 func (s *PixelScreen) Clear()   { s.win.Clear(color.Black) }
